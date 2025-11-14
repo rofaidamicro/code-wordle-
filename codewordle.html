@@ -129,4 +129,289 @@
     }
     .tile.absent { 
       background: var(--gray); 
-      color: white
+      color: white; 
+      border-color: var(--gray);
+    }
+
+    #keyboard {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 500px;
+      margin: 0 auto 20px;
+    }
+
+    .key-row {
+      display: flex;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .key {
+      background: rgba(255,255,255,0.25);
+      color: white;
+      border: none;
+      padding: 0;
+      min-width: 44px;
+      height: 58px;
+      font-weight: 600;
+      font-size: 0.95rem;
+      border-radius: 8px;
+      cursor: pointer;
+      text-transform: uppercase;
+      backdrop-filter: blur(5px);
+      transition: all 0.2s;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    }
+
+    .key:hover { 
+      background: rgba(255,255,255,0.4);
+      transform: translateY(-2px);
+    }
+
+    .key:active { 
+      transform: scale(0.95);
+    }
+
+    .key.wide {
+      min-width: 68px;
+      font-size: 0.8rem;
+    }
+
+    .key.correct { background: var(--green); }
+    .key.present { background: var(--yellow); color: #000; }
+    .key.absent { background: var(--gray); }
+
+    #message {
+      margin: 20px 0;
+      font-weight: 600;
+      min-height: 32px;
+      font-size: 1.3rem;
+      text-shadow: 0 1px 3px rgba(0,0,0,0.3);
+    }
+
+    #restart {
+      padding: 14px 28px;
+      font-size: 1.1rem;
+      font-weight: 600;
+      background: white;
+      color: var(--dark);
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+      transition: all 0.3s;
+      display: none;
+      margin: 10px auto;
+    }
+
+    #restart:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+    }
+
+    /* Mobile */
+    @media (max-width: 480px) {
+      h1 { font-size: 2.2rem; }
+      .tile { font-size: 1.6rem; }
+      .key { height: 50px; font-size: 0.8rem; }
+    }
+  </style>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+
+  <h1>CodeWordle</h1>
+  <p>Guess the 5-letter coding word!</p>
+
+  <div id="game">
+    <div id="board"></div>
+    <div id="message"></div>
+    <div id="keyboard"></div>
+    <button id="restart">New Game</button>
+  </div>
+
+  <script>
+    // EASIER WORD LIST (common coding terms)
+    const WORD_LIST = [
+      "CLASS", "ARRAY", "DEBUG", "LOGIC", "STACK", "QUEUE", "WHILE", "BREAK",
+      "PRINT", "INPUT", "ERROR", "INDEX", "SCOPE", "EVENT", "MODEL", "ROUTE",
+      "STATE", "TOKEN", "CACHE", "MERGE", "FETCH", "STYLE", "FRAME", "QUERY"
+    ];
+
+    let targetWord = "";
+    let currentRow = 0;
+    let currentTile = 0;
+    let gameOver = false;
+    const board = document.getElementById("board");
+    const message = document.getElementById("message");
+    const restartBtn = document.getElementById("restart");
+
+    function initGame() {
+      targetWord = WORD_LIST[Math.floor(Math.random() * WORD_LIST.length)];
+      currentRow = 0;
+      currentTile = 0;
+      gameOver = false;
+      message.textContent = "";
+      restartBtn.style.display = "none";
+      board.innerHTML = "";
+      createBoard();
+      createKeyboard();
+    }
+
+    function createBoard() {
+      for (let i = 0; i < 6; i++) {
+        const row = document.createElement("div");
+        row.className = "row";
+        for (let j = 0; j < 5; j++) {
+          const tile = document.createElement("div");
+          tile.className = "tile";
+          tile.id = `tile-${i}-${j}`;
+          row.appendChild(tile);
+        }
+        board.appendChild(row);
+      }
+    }
+
+    const keyboardLayout = [
+      ["Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"],
+      ["A", "S", "D", "F", "G", "H", "J", "K", "L"],
+      ["ENTER", "Z", "X", "C", "V", "B", "N", "M", "BACK"]
+    ];
+
+    function createKeyboard() {
+      const keyboard = document.getElementById("keyboard");
+      keyboard.innerHTML = "";
+      keyboardLayout.forEach(row => {
+        const keyRow = document.createElement("div");
+        keyRow.className = "key-row";
+        row.forEach(key => {
+          const btn = document.createElement("button");
+          btn.textContent = key;
+          btn.className = "key";
+          if (key === "ENTER" || key === "BACK") btn.classList.add("wide");
+          btn.addEventListener("click", () => handleKey(key));
+          keyRow.appendChild(btn);
+        });
+        keyboard.appendChild(keyRow);
+      });
+    }
+
+    function handleKey(key) {
+      if (gameOver) return;
+      if (key === "ENTER") submitGuess();
+      else if (key === "BACK") deleteLetter();
+      else if (currentTile < 5) addLetter(key);
+    }
+
+    function addLetter(letter) {
+      const tile = document.getElementById(`tile-${currentRow}-${currentTile}`);
+      tile.textContent = letter;
+      tile.classList.add("filled");
+      currentTile++;
+    }
+
+    function deleteLetter() {
+      if (currentTile === 0) return;
+      currentTile--;
+      const tile = document.getElementById(`tile-${currentRow}-${currentTile}`);
+      tile.textContent = "";
+      tile.classList.remove("filled");
+    }
+
+    function submitGuess() {
+      if (currentTile < 5) {
+        showMessage("Need 5 letters!");
+        return;
+      }
+
+      const guess = getCurrentGuess();
+      if (!WORD_LIST.includes(guess)) {
+        showMessage("Not a coding word!");
+        return;
+      }
+
+      revealTiles(guess);
+      updateKeyboard(guess);
+
+      if (guess === targetWord) {
+        showMessage("Correct! Well done!");
+        gameOver = true;
+        restartBtn.style.display = "block";
+      } else if (currentRow === 5) {
+        showMessage(`The word was: ${targetWord}`);
+        gameOver = true;
+        restartBtn.style.display = "block";
+      } else {
+        currentRow++;
+        currentTile = 0;
+      }
+    }
+
+    function getCurrentGuess() {
+      let guess = "";
+      for (let i = 0; i < 5; i++) {
+        guess += document.getElementById(`tile-${currentRow}-${i}`).textContent;
+      }
+      return guess;
+    }
+
+    function revealTiles(guess) {
+      const rowTiles = document.querySelectorAll(`.row:nth-child(${currentRow + 1}) .tile`);
+      const letterCount = {};
+      targetWord.split("").forEach(c => letterCount[c] = (letterCount[c] || 0) + 1);
+
+      // Correct first
+      for (let i = 0; i < 5; i++) {
+        if (guess[i] === targetWord[i]) {
+          rowTiles[i].classList.add("correct");
+          letterCount[guess[i]]--;
+        }
+      }
+
+      // Then present/absent
+      for (let i = 0; i < 5; i++) {
+        if (!rowTiles[i].classList.contains("correct")) {
+          if (targetWord.includes(guess[i]) && letterCount[guess[i]] > 0) {
+            rowTiles[i].classList.add("present");
+            letterCount[guess[i]]--;
+          } else {
+            rowTiles[i].classList.add("absent");
+          }
+        }
+      }
+    }
+
+    function updateKeyboard(guess) {
+      guess.split("").forEach((letter, i) => {
+        const keyBtn = Array.from(document.querySelectorAll(".key")).find(k => k.textContent === letter);
+        if (!keyBtn) return;
+
+        if (guess[i] === targetWord[i]) {
+          keyBtn.classList.remove("present", "absent");
+          keyBtn.classList.add("correct");
+        } else if (targetWord.includes(guess[i]) && !keyBtn.classList.contains("correct")) {
+          if (!keyBtn.classList.contains("present")) keyBtn.classList.add("present");
+        } else if (!keyBtn.classList.contains("correct") && !keyBtn.classList.contains("present")) {
+          keyBtn.classList.add("absent");
+        }
+      });
+    }
+
+    function showMessage(text) {
+      message.textContent = text;
+      setTimeout(() => message.textContent = "", 2000);
+    }
+
+    document.addEventListener("keydown", e => {
+      if (e.key === "Enter") handleKey("ENTER");
+      else if (e.key === "Backspace") handleKey("BACK");
+      else if (/^[a-zA-Z]$/.test(e.key)) handleKey(e.key.toUpperCase());
+    });
+
+    restartBtn.addEventListener("click", initGame);
+
+    initGame();
+  </script>
+</body>
+</html>
